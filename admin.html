@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fffdfb"><title>K-WAVE｜工作人員管理後台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root{--bg:#fffdfb;--paper:#ffffff;--ink:#4b2c25;--muted:#806b62;--rust:#a96550;--dark:#784438;--line:#e7d7ce}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans TC",sans-serif}
+a{color:var(--dark)}.top{padding:16px clamp(18px,5vw,60px);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.brand{font:800 20px "Space Grotesk";letter-spacing:.14em;text-decoration:none;color:var(--dark)}
+.wrap{width:min(1120px,calc(100% - 36px));margin:auto}.admin{padding:42px 0 70px}
+.kicker{font:700 11px "Space Grotesk";letter-spacing:.2em;color:var(--rust)}h1{font:700 clamp(30px,5vw,48px) Georgia,serif;color:var(--dark);margin:8px 0}
+.help,.muted,small{color:var(--muted)}.login{max-width:440px;margin:42px auto;background:var(--paper);padding:26px;border:1px solid var(--line);border-radius:5px}
+.field{display:grid;gap:7px;margin:16px 0}.field label{font-weight:700;font-size:14px;color:var(--dark)}
+input{width:100%;background:#fff;border:1px solid var(--line);padding:13px;border-radius:4px;color:var(--ink);font:inherit}
+.btn{border:0;border-radius:3px;padding:11px 17px;font-weight:800;background:var(--rust);color:#fff2e5;cursor:pointer}
+.btn.secondary{background:#d2a487;color:#4b2c25}.btn.ghost{background:transparent;color:var(--dark);border:1px solid var(--rust)}
+.actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:22px 0}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.stat,.panel{background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:18px}
+.stat strong{display:block;font:700 34px "Space Grotesk";color:var(--dark);margin-top:6px}
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:15px}.panel h3{margin:0 0 12px;color:var(--dark)}
+.feedback-list{display:grid;gap:10px;max-height:540px;overflow:auto}.feedback-item{padding:13px;background:#f8eee7;border-radius:4px;font-size:13px}
+.hidden{display:none!important}.error{color:#9c3f32;font-size:13px}.footer{padding:24px 0;color:var(--muted);font-size:12px;border-top:1px solid var(--line)}
+@media(max-width:720px){.grid{grid-template-columns:repeat(2,1fr)}.panels{grid-template-columns:1fr}}
+</style></head>
+<body>
+<header class="top"><a class="brand" href="index.html">K—WAVE</a><a href="index.html">返回讀者首頁 ↗</a></header>
+<main class="wrap admin">
+<div class="kicker">PRIVATE EDITOR ACCESS / ISSUE 01</div><h1>工作人員管理後台</h1>
+<p class="muted">此頁面僅供已授權工作人員使用。讀者端不會顯示回饋統計或文字內容。</p>
+<section id="login" class="login"><h2>工作人員登入</h2><p class="help">請使用已加入工作人員名單的帳號。</p>
+<div class="field"><label for="email">工作人員 Email</label><input id="email" type="email" autocomplete="username"></div>
+<div class="field"><label for="password">密碼</label><input id="password" type="password" autocomplete="current-password"></div>
+<button class="btn" id="loginBtn">登入管理後台</button><p id="loginError" class="error"></p></section>
+<section id="dashboard" class="hidden">
+<div class="actions"><span id="identity" class="muted"></span><span style="flex:1"></span><button class="btn secondary" id="refresh">重新整理資料</button><button class="btn ghost" id="csv">匯出 CSV ↓</button><button class="btn ghost" id="logout">登出</button></div>
+<div class="grid">
+<div class="stat"><small>回饋總人數</small><strong id="total">—</strong></div>
+<div class="stat"><small>Canva V1 平均分</small><strong id="canva">—</strong></div>
+<div class="stat"><small>Notion V2 平均分</small><strong id="notion">—</strong></div>
+<div class="stat"><small>推薦意願（願意以上）</small><strong id="recommend">—</strong></div>
+</div>
+<div class="panels"><div class="panel"><h3>五項指標版本比較</h3><canvas id="compare"></canvas></div><div class="panel"><h3>偏好版本分布</h3><canvas id="preference"></canvas></div>
+<div class="panel" style="grid-column:1/-1"><h3>讀者文字意見</h3><div id="feedbackList" class="feedback-list"></div></div></div>
+</section>
+</main><footer class="wrap footer">K-WAVE · STAFF ONLY · 請勿將登入帳號提供給一般讀者</footer>
+<script>
+const SUPABASE_URL="YOUR_SUPABASE_PROJECT_URL";
+const SUPABASE_ANON_KEY="YOUR_SUPABASE_ANON_KEY";
+const configured=SUPABASE_URL.startsWith("https://")&&!SUPABASE_URL.includes("YOUR_")&&!SUPABASE_ANON_KEY.includes("YOUR_");
+const db=configured?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
+const dimensions=["視覺吸引力","內容吸引力","閱讀舒適度","資訊查找便利性","持續閱讀意願"];
+const versions=["canva","notion"];const labels={canva:"Canva V1",notion:"Notion V2"};
+let cache=[],chartA,chartB;
+const $=id=>document.getElementById(id);
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function avgRows(v){return dimensions.map((_,i)=>{const a=cache.map(r=>r.scores?.[v]?.[i]).filter(x=>typeof x==="number");return a.length?a.reduce((x,y)=>x+y,0)/a.length:0;});}
+function avgAll(v){const a=avgRows(v).filter(x=>x>0);return a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(2):"—";}
+async function adminAllowed(session){if(!session)return false;const {data,error}=await db.from("kwave_admins").select("user_id").eq("user_id",session.user.id).maybeSingle();return !error&&!!data;}
+async function loadDashboard(){
+ const {data:{session}}=await db.auth.getSession();
+ if(!session||!(await adminAllowed(session))){$("login").classList.remove("hidden");$("dashboard").classList.add("hidden");return;}
+ $("login").classList.add("hidden");$("dashboard").classList.remove("hidden");$("identity").textContent="已登入："+session.user.email;
+ const {data,error}=await db.from("kwave_feedback").select("*").order("created_at",{ascending:false});
+ if(error){$("loginError").textContent="無法讀取資料，請確認工作人員授權與資料庫政策。";return;}
+ cache=data||[];$("total").textContent=cache.length;$("canva").textContent=avgAll("canva");$("notion").textContent=avgAll("notion");
+ const yes=cache.filter(x=>["非常願意","願意"].includes(x.recommendation)).length;$("recommend").textContent=cache.length?Math.round(yes/cache.length*100)+"%":"—";
+ if(chartA)chartA.destroy();chartA=new Chart($("compare"),{type:"bar",data:{labels:dimensions,datasets:[{label:"Canva V1",data:avgRows("canva"),backgroundColor:"#a96550"},{label:"Notion V2",data:avgRows("notion"),backgroundColor:"#d2a487"}]},options:{responsive:true,scales:{y:{min:0,max:5,ticks:{stepSize:1},grid:{color:"#dec1aa"}},x:{grid:{display:false}}}}});
+ const pref={};cache.forEach(x=>pref[x.preferred_version]=(pref[x.preferred_version]||0)+1);
+ if(chartB)chartB.destroy();chartB=new Chart($("preference"),{type:"doughnut",data:{labels:Object.keys(pref),datasets:[{data:Object.values(pref),backgroundColor:["#a96550","#d2a487","#8c6556","#e2bca1"]}]},options:{plugins:{legend:{position:"bottom"}}}});
+ $("feedbackList").innerHTML="";cache.forEach(x=>{const el=document.createElement("article");el.className="feedback-item";el.innerHTML=`<small>${new Date(x.created_at).toLocaleString("zh-TW")} · ${esc(x.nickname||"匿名讀者")} · 偏好：${esc(x.preferred_version||"未填")}</small><p><b>選擇原因：</b>${esc(x.preference_reason||"—")}</p><p><b>最喜愛文章：</b>${esc(x.favorite_article||"—")}</p><p><b>改善建議：</b>${esc(x.suggestions||"—")}</p><p><b>推薦意願：</b>${esc(x.recommendation||"—")}</p>`;$("feedbackList").appendChild(el);});
+}
+$("loginBtn").onclick=async()=>{if(!db){$("loginError").textContent="尚未設定 Supabase URL 與 anon key，請先完成部署設定。";return;}const {error}=await db.auth.signInWithPassword({email:$("email").value,password:$("password").value});$("loginError").textContent=error?"登入失敗，請確認帳號密碼及工作人員授權。":"";if(!error)await loadDashboard();};
+$("logout").onclick=async()=>{await db.auth.signOut();$("login").classList.remove("hidden");$("dashboard").classList.add("hidden");};
+$("refresh").onclick=loadDashboard;
+$("csv").onclick=()=>{const cols=["created_at","nickname","preferred_version","preference_reason","favorite_article","suggestions","recommendation",...versions.flatMap(v=>dimensions.map(d=>`${labels[v]}_${d}`))];const rows=cache.map(r=>[r.created_at,r.nickname,r.preferred_version,r.preference_reason,r.favorite_article,r.suggestions,r.recommendation,...versions.flatMap(v=>dimensions.map((d,i)=>r.scores?.[v]?.[i]??""))]);const csv=[cols,...rows].map(row=>row.map(x=>'"'+String(x??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="K-WAVE_reader_feedback.csv";a.click();URL.revokeObjectURL(url);};
+if(db){db.auth.onAuthStateChange(()=>{if(!$("dashboard").classList.contains("hidden"))loadDashboard();});loadDashboard();}
+</script></body></html>
