@@ -8,7 +8,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
 
@@ -138,10 +137,7 @@ textarea{min-height:100px;resize:vertical}.form-actions{display:flex;gap:12px;ju
 <footer class="wrap footer"><span>K-WAVE · ISSUE 01 · READER FEEDBACK</span><span>FROM SCREEN TO WORLD — FIND YOUR WAVE.</span></footer>
 <div id="toast" class="toast hidden"></div>
 <script>
-const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
-const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
-const configured = SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("YOUR_") && !SUPABASE_ANON_KEY.includes("YOUR_");
-const db = configured ? window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY) : null;
+const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwDx7sxjBtpKlzGSmTaBHvlbnEl5pCTxNmSbakbteq65eJzbAo2yCdJlLSkQ1KrUaa_6g/exec";
 const dimensions = ["視覺吸引力","內容吸引力","閱讀舒適度","資訊查找便利性","持續閱讀意願"];
 const versions = ["canva","notion"];
 const labels = {canva:"Canva V1",notion:"Notion V2"};
@@ -163,16 +159,34 @@ document.getElementById("feedbackForm").addEventListener("change",()=>{
 });
 document.getElementById("feedbackForm").addEventListener("submit",async e=>{
  e.preventDefault();
- if(!db){toast("尚未設定雲端資料庫，請先完成部署設定。");return;}
  const f=new FormData(e.currentTarget);
  const scores={};
  versions.forEach(v=>scores[v]=dimensions.map((_,i)=>Number(f.get(`${v}_${i}`))));
- const payload={scores,preferred_version:f.get("preferred_version"),preference_reason:f.get("preference_reason")||"",favorite_article:f.get("favorite_article")||"",suggestions:f.get("suggestions")||"",recommendation:f.get("recommendation"),nickname:f.get("nickname")||""};
+ const payload={
+  scores,
+  preferred_version:f.get("preferred_version"),
+  preference_reason:f.get("preference_reason")||"",
+  favorite_article:f.get("favorite_article")||"",
+  suggestions:f.get("suggestions")||"",
+  recommendation:f.get("recommendation"),
+  nickname:f.get("nickname")||""
+ };
  const btn=document.getElementById("submitBtn");btn.disabled=true;btn.textContent="送出中…";
- const {error}=await db.from("kwave_feedback").insert(payload);
- btn.disabled=false;btn.textContent="送出回饋 ↗";
- if(error){toast("送出失敗，請稍後再試。");console.error(error);return;}
- document.getElementById("surveyForm").classList.add("hidden");document.getElementById("thanks").classList.remove("hidden");window.scrollTo({top:document.getElementById("survey").offsetTop,behavior:"smooth"});
+ try{
+  // Apps Script Web App does not expose a readable cross-origin response here.
+  // The Apps Script endpoint receives the JSON body and appends it to the private Sheet.
+  await fetch(GOOGLE_SCRIPT_URL,{
+   method:"POST",
+   mode:"no-cors",
+   headers:{"Content-Type":"text/plain;charset=utf-8"},
+   body:JSON.stringify(payload)
+  });
+  document.getElementById("surveyForm").classList.add("hidden");document.getElementById("thanks").classList.remove("hidden");window.scrollTo({top:document.getElementById("survey").offsetTop,behavior:"smooth"});
+ }catch(error){
+  toast("目前無法連線，請檢查網路後再試一次。");console.error(error);
+ }finally{
+  btn.disabled=false;btn.textContent="送出回饋 ↗";
+ }
 });
 </script>
 </body></html>
